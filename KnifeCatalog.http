@@ -1,0 +1,6 @@
+@KnifeCatalog_HostAddress = http://localhost:5128
+
+GET {{KnifeCatalog_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
