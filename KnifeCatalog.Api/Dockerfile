@@ -20,7 +20,7 @@ WORKDIR /app
 COPY --from=build /app/publish .
 
 # O Render seta HTTP_PORTS/PORT; o ASP.NET já respeita.
-# Expor é opcional, mas ajuda localmente.
+# Expor é opcional, mas ajuda localmente
 EXPOSE 8080 10000
 
 ENTRYPOINT ["dotnet", "KnifeCatalog.Api.dll"]
