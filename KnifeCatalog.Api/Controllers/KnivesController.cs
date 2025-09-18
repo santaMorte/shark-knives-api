@@ -7,6 +7,7 @@ namespace KnifeCatalog.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Produces("application/json")]
     public class KnivesController : ControllerBase
     {
         private readonly KnifeContext _ctx;
@@ -31,7 +32,9 @@ namespace KnifeCatalog.Api.Controllers
             return k is null ? NotFound() : Ok(k);
         }
 
-        // DTO para bind do multipart/form-data
+        // ==========================
+        // CREATE
+        // ==========================
         public class KnifeCreateDto
         {
             public string Modelo { get; set; } = string.Empty;
@@ -42,6 +45,7 @@ namespace KnifeCatalog.Api.Controllers
             public string? Dimensoes { get; set; }
             public string? Obs { get; set; }
 
+            // No CREATE vamos exigir 2 fotos
             public IFormFile? Foto1 { get; set; }
             public IFormFile? Foto2 { get; set; }
         }
@@ -49,21 +53,25 @@ namespace KnifeCatalog.Api.Controllers
         // POST: /api/knives  (multipart/form-data)
         [HttpPost]
         [Consumes("multipart/form-data")]
+        [DisableRequestSizeLimit]
         public async Task<ActionResult<Knife>> Create([FromForm] KnifeCreateDto dto)
         {
+            if (dto.Foto1 is null || dto.Foto2 is null)
+                return BadRequest("Envie as duas imagens (foto1 e foto2).");
+
             var knife = new Knife
             {
-                Modelo = dto.Modelo,
-                Material = dto.Material,
-                Camadas = dto.Camadas,
-                Pegada = dto.Pegada,
-                Cabo = dto.Cabo,
-                Dimensoes = dto.Dimensoes,
-                Obs = dto.Obs
+                Modelo = dto.Modelo?.Trim() ?? string.Empty,
+                Material = dto.Material?.Trim() ?? string.Empty,
+                Camadas = dto.Camadas?.Trim(),
+                Pegada = dto.Pegada?.Trim(),
+                Cabo = dto.Cabo?.Trim(),
+                Dimensoes = dto.Dimensoes?.Trim(),
+                Obs = dto.Obs?.Trim()
             };
 
-            knife.Foto1 = await SaveFile(dto.Foto1);
-            knife.Foto2 = await SaveFile(dto.Foto2);
+            knife.Foto1 = await SaveFileAsync(dto.Foto1);
+            knife.Foto2 = await SaveFileAsync(dto.Foto2);
 
             _ctx.Knives.Add(knife);
             await _ctx.SaveChangesAsync();
@@ -71,25 +79,9 @@ namespace KnifeCatalog.Api.Controllers
             return CreatedAtAction(nameof(GetById), new { id = knife.Id }, knife);
         }
 
-        private async Task<string?> SaveFile(IFormFile? file)
-        {
-            if (file is null || file.Length == 0) return null;
-
-            var webroot = _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
-            var uploads = Path.Combine(webroot, "uploads");
-            Directory.CreateDirectory(uploads);
-
-            var name = $"{Guid.NewGuid():N}{Path.GetExtension(file.FileName)}";
-            var full = Path.Combine(uploads, name);
-            using var fs = System.IO.File.Create(full);
-            await file.CopyToAsync(fs);
-
-            // retorna caminho público
-            return $"/uploads/{name}";
-        }
-
-
-        // DTO para atualização (todos os campos opcionais)
+        // ==========================
+        // UPDATE (PUT e POST para compat mobile)
+        // ==========================
         public class KnifeUpdateDto
         {
             public string? Modelo { get; set; }
@@ -100,34 +92,40 @@ namespace KnifeCatalog.Api.Controllers
             public string? Dimensoes { get; set; }
             public string? Obs { get; set; }
 
+            // No UPDATE as fotos são opcionais
             public IFormFile? Foto1 { get; set; }
             public IFormFile? Foto2 { get; set; }
         }
 
+        // Aceita PUT e POST em /api/knives/{id}
         [HttpPut("{id:int}")]
+        [HttpPost("{id:int}")]
         [Consumes("multipart/form-data")]
+        [DisableRequestSizeLimit]
         public async Task<ActionResult<Knife>> Update(int id, [FromForm] KnifeUpdateDto dto)
         {
             var k = await _ctx.Knives.FindAsync(id);
             if (k is null) return NotFound();
 
-            if (dto.Modelo != null) k.Modelo = dto.Modelo;
-            if (dto.Material != null) k.Material = dto.Material;
-            if (dto.Camadas != null) k.Camadas = dto.Camadas;
-            if (dto.Pegada != null) k.Pegada = dto.Pegada;
-            if (dto.Cabo != null) k.Cabo = dto.Cabo;
-            if (dto.Dimensoes != null) k.Dimensoes = dto.Dimensoes;
-            if (dto.Obs != null) k.Obs = dto.Obs;
+            // Campos de texto: atualiza só se veio valor (mantém o antigo se nulo ou vazio)
+            if (!string.IsNullOrWhiteSpace(dto.Modelo)) k.Modelo = dto.Modelo.Trim();
+            if (!string.IsNullOrWhiteSpace(dto.Material)) k.Material = dto.Material.Trim();
+            if (!string.IsNullOrWhiteSpace(dto.Camadas)) k.Camadas = dto.Camadas.Trim();
+            if (!string.IsNullOrWhiteSpace(dto.Pegada)) k.Pegada = dto.Pegada.Trim();
+            if (!string.IsNullOrWhiteSpace(dto.Cabo)) k.Cabo = dto.Cabo.Trim();
+            if (!string.IsNullOrWhiteSpace(dto.Dimensoes)) k.Dimensoes = dto.Dimensoes.Trim();
+            if (!string.IsNullOrWhiteSpace(dto.Obs)) k.Obs = dto.Obs.Trim();
 
-            if (dto.Foto1 != null)
+            // Fotos: se NÃO vier arquivo, mantém a antiga
+            if (dto.Foto1 is not null && dto.Foto1.Length > 0)
             {
-                var new1 = await SaveFile(dto.Foto1);
+                var new1 = await SaveFileAsync(dto.Foto1);
                 DeleteFileIfExists(k.Foto1);
                 k.Foto1 = new1;
             }
-            if (dto.Foto2 != null)
+            if (dto.Foto2 is not null && dto.Foto2.Length > 0)
             {
-                var new2 = await SaveFile(dto.Foto2);
+                var new2 = await SaveFileAsync(dto.Foto2);
                 DeleteFileIfExists(k.Foto2);
                 k.Foto2 = new2;
             }
@@ -136,6 +134,9 @@ namespace KnifeCatalog.Api.Controllers
             return Ok(k);
         }
 
+        // ==========================
+        // DELETE
+        // ==========================
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> Delete(int id)
         {
@@ -150,19 +151,46 @@ namespace KnifeCatalog.Api.Controllers
             return NoContent();
         }
 
+        // --------------------------
+        // Helpers
+        // --------------------------
+        private async Task<string> SaveFileAsync(IFormFile file)
+        {
+            // Garante webroot/uploads
+            var webroot = _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+            var uploads = Path.Combine(webroot, "uploads");
+            Directory.CreateDirectory(uploads);
+
+            var ext = Path.GetExtension(file.FileName);
+            var name = $"{Guid.NewGuid():N}{ext}".ToLowerInvariant();
+            var full = Path.Combine(uploads, name);
+
+            using (var fs = System.IO.File.Create(full))
+                await file.CopyToAsync(fs);
+
+            // caminho público
+            return $"/uploads/{name}";
+        }
+
         private void DeleteFileIfExists(string? relPath)
         {
             if (string.IsNullOrWhiteSpace(relPath)) return;
+
             try
             {
-                var root = _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
-                var full = Path.Combine(root, relPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
-                if (System.IO.File.Exists(full)) System.IO.File.Delete(full);
+                var webroot = _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+                var full = Path.Combine(
+                    webroot,
+                    relPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)
+                );
+
+                if (System.IO.File.Exists(full))
+                    System.IO.File.Delete(full);
             }
-            catch { /* se falhar, ignora */ }
+            catch
+            {
+                // silencioso
+            }
         }
-
-
-
     }
 }
