@@ -1,6 +1,8 @@
 ﻿using System.IO.Compression;
 using System.Text.Json;
+
 using KnifeCatalog.Api.Data;
+
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -67,7 +69,7 @@ namespace KnifeCatalog.Api.Controllers
                 var webroot = _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
                 foreach (var k in knives)
                 {
-                    foreach (var rel in new[] { k.Foto1, k.Foto2 })
+                    foreach (var rel in new[] { k.Foto1, k.Foto2, k.Foto3 })
                     {
                         if (string.IsNullOrWhiteSpace(rel)) continue;
                         var relSafe = rel.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);

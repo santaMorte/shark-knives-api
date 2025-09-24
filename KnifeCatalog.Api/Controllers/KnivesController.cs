@@ -1,5 +1,6 @@
 ﻿using KnifeCatalog.Api.Data;
 using KnifeCatalog.Api.Models;
+
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -90,11 +91,14 @@ namespace KnifeCatalog.Api.Controllers
             public string? Pegada { get; set; }
             public string? Cabo { get; set; }
             public string? Dimensoes { get; set; }
+            public string? Referencia { get; set; }
             public string? Obs { get; set; }
 
             // No UPDATE as fotos são opcionais
             public IFormFile? Foto1 { get; set; }
             public IFormFile? Foto2 { get; set; }
+            public IFormFile? Foto3 { get; set; }
+
         }
 
         // Aceita PUT e POST em /api/knives/{id}
@@ -114,6 +118,7 @@ namespace KnifeCatalog.Api.Controllers
             if (!string.IsNullOrWhiteSpace(dto.Pegada)) k.Pegada = dto.Pegada.Trim();
             if (!string.IsNullOrWhiteSpace(dto.Cabo)) k.Cabo = dto.Cabo.Trim();
             if (!string.IsNullOrWhiteSpace(dto.Dimensoes)) k.Dimensoes = dto.Dimensoes.Trim();
+            if (!string.IsNullOrWhiteSpace(dto.Referencia)) k.Referencia = dto.Referencia.Trim();
             if (!string.IsNullOrWhiteSpace(dto.Obs)) k.Obs = dto.Obs.Trim();
 
             // Fotos: se NÃO vier arquivo, mantém a antiga
@@ -129,7 +134,12 @@ namespace KnifeCatalog.Api.Controllers
                 DeleteFileIfExists(k.Foto2);
                 k.Foto2 = new2;
             }
-
+            if (dto.Foto3 is not null && dto.Foto3.Length > 0)
+            {
+                var new3 = await SaveFileAsync(dto.Foto3);
+                DeleteFileIfExists(k.Foto3);
+                k.Foto3 = new3;
+            }
             await _ctx.SaveChangesAsync();
             return Ok(k);
         }
@@ -145,6 +155,8 @@ namespace KnifeCatalog.Api.Controllers
 
             DeleteFileIfExists(k.Foto1);
             DeleteFileIfExists(k.Foto2);
+            DeleteFileIfExists(k.Foto3);
+
 
             _ctx.Knives.Remove(k);
             await _ctx.SaveChangesAsync();
