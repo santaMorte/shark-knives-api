@@ -41,6 +41,9 @@ namespace KnifeCatalog.Api.Migrations
                     b.Property<string>("Foto2")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Foto3")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Material")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -53,6 +56,9 @@ namespace KnifeCatalog.Api.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Pegada")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Referencia")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");

@@ -38,17 +38,19 @@ namespace KnifeCatalog.Api.Controllers
         // ==========================
         public class KnifeCreateDto
         {
-            public string Modelo { get; set; } = string.Empty;
-            public string Material { get; set; } = string.Empty;
+            public string? Modelo { get; set; }
+            public string? Material { get; set; }
             public string? Camadas { get; set; }
             public string? Pegada { get; set; }
             public string? Cabo { get; set; }
             public string? Dimensoes { get; set; }
+            public string? Referencia { get; set; }
             public string? Obs { get; set; }
 
-            // No CREATE vamos exigir 2 fotos
+            // No UPDATE as fotos são opcionais
             public IFormFile? Foto1 { get; set; }
             public IFormFile? Foto2 { get; set; }
+            public IFormFile? Foto3 { get; set; }
         }
 
         // POST: /api/knives  (multipart/form-data)
@@ -57,8 +59,8 @@ namespace KnifeCatalog.Api.Controllers
         [DisableRequestSizeLimit]
         public async Task<ActionResult<Knife>> Create([FromForm] KnifeCreateDto dto)
         {
-            if (dto.Foto1 is null || dto.Foto2 is null)
-                return BadRequest("Envie as duas imagens (foto1 e foto2).");
+            if (dto.Foto1 is null || dto.Foto2 is null || dto.Foto3 is null)
+                return BadRequest("Envie as tres imagens (foto1, foto2 e foto3).");
 
             var knife = new Knife
             {
@@ -68,11 +70,14 @@ namespace KnifeCatalog.Api.Controllers
                 Pegada = dto.Pegada?.Trim(),
                 Cabo = dto.Cabo?.Trim(),
                 Dimensoes = dto.Dimensoes?.Trim(),
+                Referencia = dto.Referencia?.Trim(),
                 Obs = dto.Obs?.Trim()
             };
 
             knife.Foto1 = await SaveFileAsync(dto.Foto1);
             knife.Foto2 = await SaveFileAsync(dto.Foto2);
+            knife.Foto3 = await SaveFileAsync(dto.Foto3);
+
 
             _ctx.Knives.Add(knife);
             await _ctx.SaveChangesAsync();
